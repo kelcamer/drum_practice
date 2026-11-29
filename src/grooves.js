@@ -40,6 +40,8 @@ export const GROOVES = [
   P("New Orleans Second Line", "Funk & Disco", 90, 4, 4, "Loose, swung street-parade feel with a syncopated bass drum.", { h: "x-x-x-x-x-x-x-x-", k: "x--x---x-x--x---", s: "----x--g----x-g-" }),
   P("Purdie Half-Time Shuffle", "Funk & Disco", 100, 3, 4, "Bernard Purdie's legendary triplet shuffle with ghost notes (simplified).", { h: "xxxxxxxxxxxx", k: "x-----x-----", s: "g-gX-gg-gX-g" }),
   P("Cold Sweat", "Funk & Disco", 60, 4, 4, "James Brown drive — busy kick, tight backbeat, relentless hats.", { h: "xxxxxxxxxxxxxxxx", k: "x--x-x--x--x-x--", s: "----x-------x---" }),
+  P("Never-Stop Groove", "Funk & Disco", 80, 4, 4, "From @love_to_learn_drums: right hand keeps steady eighths on the hat, kick on 1 & 3, snare on 2 & 4 — then the left hand slips in a ghost note on the 'a' of 2 and the 'a' of 4. Sticking: R on every eighth, L on 2, (a), 4, (a). Simple, and you'll use it forever.", { h: "x-x-x-x-x-x-x-x-", k: "x-------x-------", s: "----X--g----X--g" }),
+  P("Linear Funk Groove", "Funk & Disco", 76, 4, 4, "From Derek's Drum Channel: a linear groove — no two limbs ever hit at once. Count 1 e & a: kick-hat-hat-hat(accent), snare(accent)-ghost-hat-hat(accent), rest-hat-kick-ghost, snare(accent)-kick-rest-rest. Slow it down and listen for the gaps.", { h: "-xxX--xX-x------", k: "x---------x--x--", s: "----Xg-----gX---" }),
 
   // ---- Hip-Hop ----
   P("Boom Bap", "Hip-Hop", 120, 4, 4, "The classic '90s boom-bap: fat kick ('boom') and cracking snare ('bap').", { h: "x-x-x-x-x-x-x-x-", k: "x-----x-x-------", s: "----x-------x---" }),

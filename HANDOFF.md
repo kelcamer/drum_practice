@@ -45,6 +45,9 @@ Practice data lives only in the browser's `localStorage`.
   next open; "Add time you didn't log" form; backup download/restore;
   confirm before reset; `#restore-level-N` link tops the log up to a level.
 
+- Added "Never-Stop Groove" and "Linear Funk Groove" (Funk & Disco) from saved reels.
+- `#add-time-N` link logs N bonus minutes once (e.g. `#add-time-60`), synced to the Gist.
+
 ## Ideas not done
 - Remember a per-groove tempo the user last used.
 - Practice notes inside the app (the user keeps notes elsewhere).
