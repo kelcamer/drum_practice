@@ -336,9 +336,33 @@ export default function App() {
         setAward({ ms: needMs, riff: "Restored progress", levelled: true, level: target });
       }
     };
-    restoreFromHash();
-    window.addEventListener("hashchange", restoreFromHash);
-    return () => window.removeEventListener("hashchange", restoreFromHash);
+    // Bonus-time link: opening the app with #add-time-60 logs an extra 60
+    // minutes (once — the hash is cleared straight away). Handy for adding
+    // practice from outside the app; the time lands on "Bonus practice".
+    const addTimeFromHash = () => {
+      const m = /^#add-time-(\d+)$/.exec(window.location.hash);
+      if (!m) return;
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      const mins = Math.min(Number(m[1]), 600);
+      if (!(mins > 0)) return;
+      const base = loadLog();
+      const before = levelInfo(base.totalMs).level;
+      const next = addSession(base, "Bonus practice", mins * 60000);
+      logRef.current = next;
+      setLog(next);
+      saveLog(next);
+      if (loadSyncConfig().token) runSync(next);
+      const after = levelInfo(next.totalMs).level;
+      setAward({ ms: mins * 60000, riff: "Bonus practice", levelled: after > before, level: after });
+    };
+
+    const onHash = () => {
+      restoreFromHash();
+      addTimeFromHash();
+    };
+    onHash();
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
   const flushSession = useCallback((activeSession, showBankedAward = false) => {
