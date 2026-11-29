@@ -47,6 +47,7 @@ Practice data lives only in the browser's `localStorage`.
 
 - Added "Never-Stop Groove" and "Linear Funk Groove" (Funk & Disco) from saved reels.
 - `#add-time-N` link logs N bonus minutes once (e.g. `#add-time-60`), synced to the Gist.
+- Added a "Hard" category with "4-Note Limb Pattern" and "Baião" (Dimitri Fantini lessons; hands RLRL, feet K-H-K).
 
 ## Ideas not done
 - Remember a per-groove tempo the user last used.

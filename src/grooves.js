@@ -110,6 +110,11 @@ export const GROOVES = [
   P("Paradiddle Groove", "Paradiddles", 76, 4, 4, "RLRR LRLL split between hat (right) and snare (left), accents on 2 & 4. Builds the independence the Dilla feel asks for.", { h: "x-xx-x--x-xx-x--", s: "-g--X-gg-g--X-gg", k: "x-------x-------" }),
   P("Inverted Paradiddle Funk", "Paradiddles", 80, 4, 4, "The inverted paradiddle as a groove: right hand on the hat, left on the snare, and the left-hand accents land right on 2 & 4. Instant greasy funk.", { h: "x--x-xx-x--x-xx-", s: "-gg-X--g-gg-X--g", k: "x-------x-x-----" }),
   P("Tom Paradiddle", "Paradiddles", 76, 4, 4, "Single paradiddle around the toms: right hand on the floor tom, left on the high tom, kick on every beat. Big tribal rumble.", { f: "X-xx-x--X-xx-x--", t: "-x--X-xx-x--X-xx", k: "x---x---x---x---" }),
+
+  // ---- Hard ----
+  // The ones that make your brain (and limbs) argue. Go painfully slow first.
+  P("4-Note Limb Pattern", "Hard", 60, 4, 4, "From Dimitri Fantini's '4 notes' lesson: hands play steady sixteenths, R L R L, while the feet answer underneath — kick on 1, hi-hat foot on the '&', kick on the 'a'. Count 1 e & a. Right = Hi Tom row, left = Snare row, hat row = your hi-hat foot.", { t: "x-x-x-x-x-x-x-x-", s: "-x-x-x-x-x-x-x-x", k: "x--xx--xx--xx--x", h: "--x---x---x---x-" }),
+  P("Baião", "Hard", 60, 4, 2, "From Dimitri Fantini's lesson: a two-beat Brazilian baião with hands running steady sixteenths, R L R L R L R L. Beat 1 is the same limb pattern as the 4-note drill — kick on 1, hi-hat foot on the '&', kick on the 'a' — then beat 2 stays empty until the '&', where kick and hi-hat foot land together. Count 1 e & a 2 e & a. Right = Hi Tom row, left = Snare row, hat row = your hi-hat foot.", { t: "x-x-x-x-", s: "-x-x-x-x", k: "x--x--x-", h: "--x---x-" }),
 ];
 
 
