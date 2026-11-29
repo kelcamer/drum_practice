@@ -114,6 +114,7 @@ export const GROOVES = [
   // ---- Hard ----
   // The ones that make your brain (and limbs) argue. Go painfully slow first.
   P("4-Note Limb Pattern", "Hard", 60, 4, 4, "From Dimitri Fantini's '4 notes' lesson: hands play steady sixteenths, R L R L, while the feet answer underneath — kick on 1, hi-hat foot on the '&', kick on the 'a'. Count 1 e & a. Right = Hi Tom row, left = Snare row, hat row = your hi-hat foot.", { t: "x-x-x-x-x-x-x-x-", s: "-x-x-x-x-x-x-x-x", k: "x--xx--xx--xx--x", h: "--x---x---x---x-" }),
+  P("Baião", "Hard", 60, 4, 2, "From Dimitri Fantini's lesson: a two-beat Brazilian baião with hands running steady sixteenths, R L R L R L R L. Beat 1 is the same limb pattern as the 4-note drill — kick on 1, hi-hat foot on the '&', kick on the 'a' — then beat 2 stays empty until the '&', where kick and hi-hat foot land together. Count 1 e & a 2 e & a. Right = Hi Tom row, left = Snare row, hat row = your hi-hat foot.", { t: "x-x-x-x-", s: "-x-x-x-x", k: "x--x--x-", h: "--x---x-" }),
 ];
 
 
