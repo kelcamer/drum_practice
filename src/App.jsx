@@ -48,6 +48,8 @@ import {
 import {
   CUSTOM_CAT,
   SUBS,
+  mergeCustoms,
+  sameCustoms,
   MAX_NAME,
   loadCustom,
   saveCustom,
@@ -69,20 +71,26 @@ export default function App() {
   const [tempo, setTempoState] = useState(GROOVES[0].bpm);
 
   // ---- custom beats ----
-  const [customs, setCustoms] = useState(loadCustom);
-  const customsRef = useRef(customs);
-  customsRef.current = customs;
+  // `store` also holds deleted beats (tombstones) so deletions sync; `customs` is what you see.
+  const [store, setStore] = useState(loadCustom);
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  const customs = useMemo(() => store.filter((c) => !c.deleted), [store]);
   const grooves = useMemo(() => [...GROOVES, ...customs], [customs]);
   const groovesRef = useRef(grooves);
   groovesRef.current = grooves;
   const [newName, setNewName] = useState("");
   const [nameDraft, setNameDraft] = useState("");
   const [customMsg, setCustomMsg] = useState("");
-  const commitCustoms = useCallback((next) => {
-    customsRef.current = next;
-    groovesRef.current = [...GROOVES, ...next];
-    setCustoms(next);
+  const syncSoonRef = useRef(null);
+  const runSyncRef = useRef(null);
+  const syncTimerRef = useRef(0);
+  const commitCustoms = useCallback((next, noSync = false) => {
+    storeRef.current = next;
+    groovesRef.current = [...GROOVES, ...next.filter((c) => !c.deleted)];
+    setStore(next);
     saveCustom(next);
+    if (!noSync) syncSoonRef.current?.();
   }, []);
   const [swing, setSwing] = useState(false);
 
@@ -302,11 +310,20 @@ export default function App() {
     setSyncState("syncing");
     setSyncError("");
     try {
-      const res = await syncWithGitHub(targetLog);
+      const res = await syncWithGitHub(targetLog, storeRef.current);
       if (res.status === "pulled" && res.log) {
         logRef.current = res.log;
         setLog(res.log);
         saveLog(res.log);
+      }
+      if (res.customs) {
+        // Merge again with what's on screen NOW — you may have edited a beat
+        // while the sync was in flight, and your newer edit must win.
+        const builtIn = new Set(GROOVES.map((g) => g.name.toLowerCase()));
+        const merged = mergeCustoms(storeRef.current, res.customs).filter(
+          (c) => !builtIn.has(c.name.toLowerCase())
+        );
+        if (!sameCustoms(merged, storeRef.current)) commitCustoms(merged, true);
       }
       setSyncCfg(loadSyncConfig());
       setSyncState("synced");
@@ -317,7 +334,19 @@ export default function App() {
     } finally {
       syncInFlightRef.current = false;
     }
-  }, []);
+  }, [commitCustoms]);
+  runSyncRef.current = runSync;
+
+  // A custom-beat edit syncs a couple of seconds after you stop tapping.
+  syncSoonRef.current = () => {
+    if (!loadSyncConfig().token) return;
+    clearTimeout(syncTimerRef.current);
+    const attempt = () => {
+      if (syncInFlightRef.current) syncTimerRef.current = setTimeout(attempt, 2500);
+      else runSyncRef.current?.();
+    };
+    syncTimerRef.current = setTimeout(attempt, 2500);
+  };
 
   const connectSync = useCallback(async () => {
     const token = syncTokenInput.trim();
@@ -600,7 +629,13 @@ export default function App() {
           // Bring back any custom beats the backup carries (never overwrites one you have).
           const have = new Set(groovesRef.current.map((g) => g.name.toLowerCase()));
           const add = customsFromBackup(text).filter((c) => !have.has(c.name.toLowerCase()));
-          if (add.length) commitCustoms([...customsRef.current, ...add]);
+          if (add.length) {
+            const names = new Set(add.map((c) => c.name.toLowerCase()));
+            commitCustoms([
+              ...storeRef.current.filter((c) => !names.has(c.name.toLowerCase())),
+              ...add.map((c) => ({ ...c, updatedAt: Date.now() })),
+            ]);
+          }
           setLogMsg(
             `Restored ${fmtDur(next.totalMs)} from backup` +
               (add.length ? ` and ${add.length} custom beat${add.length === 1 ? "" : "s"}.` : ".")
@@ -617,7 +652,11 @@ export default function App() {
   useEffect(() => setNameDraft(pat.name), [pat.name]);
 
   const editCustom = (name, fn) =>
-    commitCustoms(customsRef.current.map((c) => (c.name === name ? fn(c) : c)));
+    commitCustoms(
+      storeRef.current.map((c) =>
+        c.name === name && !c.deleted ? { ...fn(c), updatedAt: Date.now() } : c
+      )
+    );
 
   const createCustom = (e) => {
     e.preventDefault();
@@ -627,7 +666,10 @@ export default function App() {
       setCustomMsg(problem);
       return;
     }
-    commitCustoms([...customsRef.current, blankGroove(name, tempo)]);
+    commitCustoms([
+      ...storeRef.current.filter((c) => c.name.toLowerCase() !== name.toLowerCase()),
+      blankGroove(name, tempo),
+    ]);
     setNewName("");
     setCustomMsg(`Created "${name}" — tap the squares to build it.`);
     bankAndSwitch(groovesRef.current.length - 1, false);
@@ -660,7 +702,20 @@ export default function App() {
       setCustomMsg("Stop practising first, then rename.");
       return;
     }
-    editCustom(old, (c) => ({ ...c, name: nm }));
+    if (nm.toLowerCase() === old.toLowerCase()) {
+      editCustom(old, (c) => ({ ...c, name: nm })); // just a capitalisation change
+    } else {
+      // Old name becomes a tombstone so the rename syncs cleanly to other devices.
+      const cur = storeRef.current.find((c) => c.name === old && !c.deleted);
+      const t = Date.now();
+      commitCustoms([
+        ...storeRef.current.filter(
+          (c) => c.name !== old && c.name.toLowerCase() !== nm.toLowerCase()
+        ),
+        { ...cur, deleted: true, lanes: {}, desc: "", updatedAt: t },
+        { ...cur, name: nm, updatedAt: t },
+      ]);
+    }
     // Practice time is keyed by name — carry it over so the hours aren't orphaned.
     const prev = logRef.current;
     if (prev.riffs[old] > 0) {
@@ -681,7 +736,7 @@ export default function App() {
     if (!window.confirm(`Delete "${name}"? Time you logged on it stays in your practice log.`))
       return;
     if (session) stopPractice();
-    commitCustoms(customsRef.current.filter((c) => c.name !== name));
+    editCustom(name, (c) => ({ ...c, deleted: true, lanes: {}, desc: "" }));
     select(0, false);
     setAddRiff("");
     setCustomMsg(`Deleted "${name}".`);

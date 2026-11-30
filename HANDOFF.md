@@ -55,7 +55,8 @@ Practice data lives only in the browser's `localStorage`.
 
 - Custom beats: name it, tap squares on the grid (hit → accent → ghost/open → off), pick
   grid (8ths/triplets/16ths) and 1–8 beats, save tempo, rename (carries logged time over),
-  delete. Included in the backup file, but NOT in the Gist sync.
+  delete. Included in the backup file AND synced through the Gist (merged by name, newest
+  `updatedAt` wins; deletes are kept as `deleted: true` tombstones so they don't come back).
 
 ## Ideas not done
 - Remember a per-groove tempo the user last used.
