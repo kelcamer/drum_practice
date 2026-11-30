@@ -45,6 +45,19 @@ import {
   clearSyncConfig,
   syncWithGitHub,
 } from "./sync.js";
+import {
+  CUSTOM_CAT,
+  SUBS,
+  MAX_NAME,
+  loadCustom,
+  saveCustom,
+  customsFromBackup,
+  blankGroove,
+  cycleChar,
+  setStep,
+  resize,
+  nameProblem,
+} from "./custom.js";
 
 const LOOKAHEAD_MS = 25;
 const SCHEDULE_AHEAD = 0.12;
@@ -54,6 +67,23 @@ export default function App() {
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [tempo, setTempoState] = useState(GROOVES[0].bpm);
+
+  // ---- custom beats ----
+  const [customs, setCustoms] = useState(loadCustom);
+  const customsRef = useRef(customs);
+  customsRef.current = customs;
+  const grooves = useMemo(() => [...GROOVES, ...customs], [customs]);
+  const groovesRef = useRef(grooves);
+  groovesRef.current = grooves;
+  const [newName, setNewName] = useState("");
+  const [nameDraft, setNameDraft] = useState("");
+  const [customMsg, setCustomMsg] = useState("");
+  const commitCustoms = useCallback((next) => {
+    customsRef.current = next;
+    groovesRef.current = [...GROOVES, ...next];
+    setCustoms(next);
+    saveCustom(next);
+  }, []);
   const [swing, setSwing] = useState(false);
 
   // ---- practice logging ----
@@ -82,7 +112,7 @@ export default function App() {
   const [logMsg, setLogMsg] = useState("");
   const fileRef = useRef(null);
 
-  const pat = GROOVES[idx];
+  const pat = grooves[idx] || grooves[0];
   const cells = useMemo(() => laneCells(pat), [pat]);
   const gridLen = pat.sub * pat.beats;
 
@@ -202,8 +232,9 @@ export default function App() {
 
   const select = useCallback(
     (i, autoplay) => {
-      const n = ((i % GROOVES.length) + GROOVES.length) % GROOVES.length;
-      const p = GROOVES[n];
+      const all = groovesRef.current;
+      const n = ((i % all.length) + all.length) % all.length;
+      const p = all[n];
       // update runtime synchronously so the scheduler sees new cells immediately
       rt.current.cells = laneCells(p);
       rt.current.gridLen = p.sub * p.beats;
@@ -233,6 +264,8 @@ export default function App() {
     GROOVES.forEach((p) => {
       if (!seen.includes(p.cat)) seen.push(p.cat);
     });
+    // Custom always sits at the very bottom, even before you've made one.
+    seen.push(CUSTOM_CAT);
     return seen;
   }, []);
 
@@ -467,7 +500,10 @@ export default function App() {
         lastSavedAtRef.current = nowMs;
         sessionCountedRef.current = false;
         const nextSession = {
-          riff: GROOVES[((i % GROOVES.length) + GROOVES.length) % GROOVES.length].name,
+          riff: groovesRef.current[
+            ((i % groovesRef.current.length) + groovesRef.current.length) %
+              groovesRef.current.length
+          ].name,
           startedAt: nowMs,
         };
         // Overwrite the checkpoint now, or a close before the next tick would
@@ -534,7 +570,7 @@ export default function App() {
   }, [addMins, addRiff, addDay, pat.name, log, runSync]);
 
   const downloadBackup = useCallback(() => {
-    const blob = new Blob([exportJson(log)], { type: "application/json" });
+    const blob = new Blob([exportJson(log, customs)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `groove-library-backup-${dayKey()}.json`;
@@ -543,7 +579,7 @@ export default function App() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     setLogMsg("Backup downloaded — keep it somewhere safe.");
-  }, [log]);
+  }, [log, customs]);
 
   const restoreBackup = useCallback(
     (file) => {
@@ -561,14 +597,95 @@ export default function App() {
           setLog(next);
           saveLog(next);
           runSync(next);
-          setLogMsg(`Restored ${fmtDur(next.totalMs)} from backup.`);
+          // Bring back any custom beats the backup carries (never overwrites one you have).
+          const have = new Set(groovesRef.current.map((g) => g.name.toLowerCase()));
+          const add = customsFromBackup(text).filter((c) => !have.has(c.name.toLowerCase()));
+          if (add.length) commitCustoms([...customsRef.current, ...add]);
+          setLogMsg(
+            `Restored ${fmtDur(next.totalMs)} from backup` +
+              (add.length ? ` and ${add.length} custom beat${add.length === 1 ? "" : "s"}.` : ".")
+          );
         } catch {
           setLogMsg("That file isn't a Groove Library backup.");
         }
       });
     },
-    [log.totalMs, runSync]
+    [log.totalMs, runSync, commitCustoms]
   );
+
+  // ---- custom beat editing ----
+  useEffect(() => setNameDraft(pat.name), [pat.name]);
+
+  const editCustom = (name, fn) =>
+    commitCustoms(customsRef.current.map((c) => (c.name === name ? fn(c) : c)));
+
+  const createCustom = (e) => {
+    e.preventDefault();
+    const name = newName.trim();
+    const problem = nameProblem(name, groovesRef.current.map((g) => g.name));
+    if (problem) {
+      setCustomMsg(problem);
+      return;
+    }
+    commitCustoms([...customsRef.current, blankGroove(name, tempo)]);
+    setNewName("");
+    setCustomMsg(`Created "${name}" — tap the squares to build it.`);
+    bankAndSwitch(groovesRef.current.length - 1, false);
+  };
+
+  const toggleCell = (id, key, step) => {
+    if (!pat.custom) return;
+    const next = cycleChar(key, cells[id][step]);
+    editCustom(pat.name, (c) => setStep(c, key, step, next));
+    const vc = charToVoice(id, next);
+    if (vc) {
+      resume();
+      flash(id);
+      play(vc.v, now(), vc.vel);
+    }
+  };
+
+  const changeGrid = (sub, beats) => editCustom(pat.name, (c) => resize(c, sub, beats));
+
+  const renameCustom = () => {
+    const nm = nameDraft.trim();
+    const old = pat.name;
+    if (nm === old) return;
+    const problem = nameProblem(nm, groovesRef.current.map((g) => g.name), old);
+    if (problem) {
+      setCustomMsg(problem);
+      return;
+    }
+    if (session) {
+      setCustomMsg("Stop practising first, then rename.");
+      return;
+    }
+    editCustom(old, (c) => ({ ...c, name: nm }));
+    // Practice time is keyed by name — carry it over so the hours aren't orphaned.
+    const prev = logRef.current;
+    if (prev.riffs[old] > 0) {
+      const riffs = { ...prev.riffs, [nm]: (prev.riffs[nm] || 0) + prev.riffs[old] };
+      delete riffs[old];
+      const next = { ...prev, riffs };
+      logRef.current = next;
+      setLog(next);
+      saveLog(next);
+      runSync(next);
+    }
+    setAddRiff("");
+    setCustomMsg(`Renamed to "${nm}".`);
+  };
+
+  const deleteCustom = () => {
+    const name = pat.name;
+    if (!window.confirm(`Delete "${name}"? Time you logged on it stays in your practice log.`))
+      return;
+    if (session) stopPractice();
+    commitCustoms(customsRef.current.filter((c) => c.name !== name));
+    select(0, false);
+    setAddRiff("");
+    setCustomMsg(`Deleted "${name}".`);
+  };
 
   // keyboard
   useEffect(() => {
@@ -732,7 +849,9 @@ export default function App() {
             </div>
           </div>
         </div>
-        <p className="now-desc">{pat.desc}</p>
+        <p className="now-desc">
+          {pat.desc || (pat.custom ? "Your own beat — tap the squares below to build it." : "")}
+        </p>
 
         <div className="gridwrap">
           <div
@@ -756,17 +875,93 @@ export default function App() {
             </div>
 
             {/* lanes */}
-            {visibleLanes(pat).map(([id, , label]) => (
+            {(pat.custom ? LANES : visibleLanes(pat)).map(([id, key, label]) => (
               <Lane
                 key={id}
                 id={id}
                 label={label}
                 row={cells[id]}
                 sub={pat.sub}
+                onCell={pat.custom ? (i) => toggleCell(id, key, i) : null}
               />
             ))}
           </div>
         </div>
+
+        {pat.custom && (
+          <div className="custom-edit">
+            <div className="custom-row">
+              <input
+                className="custom-name"
+                aria-label="Beat name"
+                value={nameDraft}
+                maxLength={MAX_NAME}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && renameCustom()}
+              />
+              {nameDraft.trim() !== pat.name && (
+                <button className="btn ghost sm" onClick={renameCustom}>
+                  Rename
+                </button>
+              )}
+            </div>
+            <div className="custom-row">
+              <label>
+                Grid{" "}
+                <select value={pat.sub} onChange={(e) => changeGrid(Number(e.target.value), pat.beats)}>
+                  {SUBS.map(([n, l]) => (
+                    <option key={n} value={n}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Beats{" "}
+                <select value={pat.beats} onChange={(e) => changeGrid(pat.sub, Number(e.target.value))}>
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <input
+              className="custom-notes"
+              aria-label="Notes"
+              placeholder="Notes (optional) — sticking, where you heard it…"
+              value={pat.desc}
+              maxLength={300}
+              onChange={(e) => editCustom(pat.name, (c) => ({ ...c, desc: e.target.value }))}
+            />
+            <div className="custom-row">
+              <button
+                className="btn ghost sm"
+                onClick={() => {
+                  editCustom(pat.name, (c) => ({ ...c, bpm: tempo }));
+                  setCustomMsg(`Saved ${tempo} BPM as this beat's tempo.`);
+                }}
+              >
+                Save tempo ({tempo} BPM)
+              </button>
+              <button
+                className="btn ghost sm"
+                onClick={() => editCustom(pat.name, (c) => ({ ...c, lanes: {} }))}
+              >
+                Clear
+              </button>
+              <button className="btn ghost sm danger" onClick={deleteCustom}>
+                Delete
+              </button>
+            </div>
+            <p className="lognote">
+              Tap a square to cycle: hit → accent → ghost (open on the hi-hat) → off.
+              Changes save as you go.
+            </p>
+            {customMsg && <p className="lognote">{customMsg}</p>}
+          </div>
+        )}
       </div>
 
       <div className="kit">
@@ -952,7 +1147,7 @@ export default function App() {
               </h4>
               <div className="addtime-row">
                 <select value={addRiff || pat.name} onChange={(e) => setAddRiff(e.target.value)}>
-                  {GROOVES.map((g) => (
+                  {grooves.map((g) => (
                     <option key={g.name} value={g.name}>
                       {g.name}
                     </option>
@@ -1099,7 +1294,7 @@ export default function App() {
           <div className="cat" key={cat}>
             <h3>{cat}</h3>
             <div className="chips">
-              {GROOVES.map((p, i) =>
+              {grooves.map((p, i) =>
                 p.cat === cat ? (
                   <button
                     key={i}
@@ -1117,6 +1312,28 @@ export default function App() {
                 ) : null
               )}
             </div>
+            {cat === CUSTOM_CAT && (
+              <>
+                {customs.length === 0 && (
+                  <p className="lognote">
+                    Nothing here yet — name a beat below, then build it on the grid.
+                  </p>
+                )}
+                <form className="newbeat" onSubmit={createCustom}>
+                  <input
+                    aria-label="New custom beat name"
+                    placeholder="Name your beat…"
+                    value={newName}
+                    maxLength={MAX_NAME}
+                    onChange={(e) => setNewName(e.target.value)}
+                  />
+                  <button className="btn sm" type="submit">
+                    + Create
+                  </button>
+                </form>
+                {!pat.custom && customMsg && <p className="lognote">{customMsg}</p>}
+              </>
+            )}
           </div>
         ))}
       </div>
@@ -1124,7 +1341,7 @@ export default function App() {
   );
 }
 
-function Lane({ id, label, row, sub }) {
+function Lane({ id, label, row, sub, onCell }) {
   return (
     <>
       <div className="rlabel">{label}</div>
@@ -1139,8 +1356,16 @@ function Lane({ id, label, row, sub }) {
             (i % sub === 0 ? " beat" : "") +
             (on ? " on" : "") +
             (ch === "X" ? " accent" : "") +
-            (ch === "g" ? " ghost" : "");
-          return <div key={i} className={cls} data-step={i} />;
+            (ch === "g" ? " ghost" : "") +
+            (onCell ? " editable" : "");
+          return (
+            <div
+              key={i}
+              className={cls}
+              data-step={i}
+              onClick={onCell ? () => onCell(i) : undefined}
+            />
+          );
         })}
       </div>
     </>

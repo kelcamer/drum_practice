@@ -12,6 +12,8 @@ Practice data lives only in the browser's `localStorage`.
 - `src/grooves.js` — every groove: `P(name, category, bpm, sub, beats, desc, lanes)`.
   Lane keys: k kick · s snare · h hi-hat · r ride · c crash · t high tom · f floor tom.
   Toms rows only render when a groove uses them (`visibleLanes`).
+- `src/custom.js` — user-built beats (storage, validation, tap-to-cycle helpers). Stored in
+  `groove-library.custom.v1`; shown under a "Custom" section at the bottom of the library.
 - `src/practice.js` — practice log, weekly streak, crash-safe session checkpoint, backup.
 - `src/levels.js` — 29-level overall ladder (to 10,000 hr) and 17-level per-riff ladder.
 - `src/App.jsx` — UI. `src/styles.css` — styles.
@@ -50,6 +52,10 @@ Practice data lives only in the browser's `localStorage`.
 - Added a "Hard" category with "4-Note Limb Pattern" and "Baião" (Dimitri Fantini lessons; hands RLRL, feet K-H-K).
 
 - Added "Becca Bossa Nova" (Latin & World): the full two-bar 2-3 clave phrase from a sheet (it also has 1-bar and 3-2 clave, hi-hat/guiro variations; not added).
+
+- Custom beats: name it, tap squares on the grid (hit → accent → ghost/open → off), pick
+  grid (8ths/triplets/16ths) and 1–8 beats, save tempo, rename (carries logged time over),
+  delete. Included in the backup file, but NOT in the Gist sync.
 
 ## Ideas not done
 - Remember a per-groove tempo the user last used.

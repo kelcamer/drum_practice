@@ -1061,3 +1061,49 @@ h1 {
 .sync-err {
   color: #f87171;
 }
+
+
+/* ---------- custom beats ---------- */
+.cell.editable { cursor: pointer; }
+.cell.editable:hover { border-color: var(--muted); }
+
+.custom-edit {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.custom-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.custom-edit input,
+.custom-edit select,
+.newbeat input {
+  background: var(--panel-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 16px; /* under 16px makes iOS Safari zoom in on focus */
+  color-scheme: dark;
+}
+.custom-name { flex: 1 1 180px; min-width: 0; }
+.custom-notes { width: 100%; font-size: 13px; }
+.btn.sm { padding: 8px 16px; font-size: 13px; }
+.btn.danger { color: #ff8a8a; border-color: color-mix(in srgb, #ff8a8a 45%, var(--line)); }
+
+.newbeat {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  max-width: 420px;
+}
+.newbeat input { flex: 1 1 auto; min-width: 0; }
