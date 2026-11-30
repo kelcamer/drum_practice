@@ -141,8 +141,13 @@ export function recover(log) {
 
 // ---- backup ----
 
-export function exportJson(log) {
-  return JSON.stringify({ app: "groove-library", exportedAt: new Date().toISOString(), log }, null, 2);
+export function exportJson(log, customs) {
+  const extra = customs && customs.length ? { customs } : {};
+  return JSON.stringify(
+    { app: "groove-library", exportedAt: new Date().toISOString(), log, ...extra },
+    null,
+    2
+  );
 }
 
 /** Parse a backup file. Throws if it isn't one. */
