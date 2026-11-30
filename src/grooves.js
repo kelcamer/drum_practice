@@ -60,6 +60,7 @@ export const GROOVES = [
 
   // ---- Latin & World ----
   P("Bossa Nova", "Latin & World", 80, 4, 4, "Gentle Brazilian groove: steady hats, cross-stick clave, rolling kick.", { h: "x-x-x-x-x-x-x-x-", k: "x--x--x-x--x--x-", s: "--x---x---x---x-" }),
+  P("Becca Bossa Nova", "Latin & World", 100, 2, 4, "One-bar bossa from the 'Bossa Nova Essentials' sheet (100–160 BPM), measure 1 of the 2-3 clave: steady eighth-note hats, the classic dotted-quarter + eighth kick, and two cross-stick hits — beat 2, then the '&' of 3.", { h: "xxxxxxxx", k: "x--xx--x", s: "--x--x--" }),
   P("Samba", "Latin & World", 100, 4, 4, "Driving Brazilian carnival feel — busy surdo-style kick.", { h: "xxxxxxxxxxxxxxxx", k: "x-xx-x-xx-x-xx-x", s: "--x--x--x--x--x-" }),
   P("Reggae One Drop", "Latin & World", 80, 4, 4, "The signature reggae move: nothing on beat 1, kick AND snare drop together on 3.", { h: "x-x-x-x-x-x-x-x-", k: "--------x-------", s: "--------x-------" }),
   P("Ska / Rocksteady", "Latin & World", 140, 4, 4, "Hi-hats on the upbeats give ska its skipping bounce.", { h: "--x---x---x---x-", k: "x---x---x---x---", s: "----x-------x---" }),
