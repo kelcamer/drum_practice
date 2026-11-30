@@ -49,6 +49,11 @@ export function cleanCustom(c) {
     desc: typeof c.desc === "string" ? c.desc.slice(0, 300) : "",
     lanes,
     custom: true,
+    // When it last changed — lets two devices agree on which copy is newer.
+    updatedAt: Number(c.updatedAt) || 0,
+    // A deleted beat is kept as a "tombstone" so the deletion syncs instead of
+    // being undone by another copy that still has it. Never shown or played.
+    ...(c.deleted === true ? { deleted: true } : {}),
   };
 }
 
@@ -91,7 +96,44 @@ export function customsFromBackup(text) {
 }
 
 export function blankGroove(name, bpm = 90) {
-  return { name, cat: CUSTOM_CAT, bpm, sub: 4, beats: 4, desc: "", lanes: {}, custom: true };
+  return {
+    name,
+    cat: CUSTOM_CAT,
+    bpm,
+    sub: 4,
+    beats: 4,
+    desc: "",
+    lanes: {},
+    custom: true,
+    updatedAt: Date.now(),
+  };
+}
+
+/**
+ * Combine this device's custom beats with another copy (the Gist). Beats are
+ * matched by name; a name only one side has is kept, and when both have it the
+ * most recently edited one wins. Nothing is ever dropped.
+ */
+export function mergeCustoms(local, remote) {
+  const out = [...local];
+  const at = new Map(out.map((c, i) => [c.name.toLowerCase(), i]));
+  remote.forEach((r) => {
+    const k = r.name.toLowerCase();
+    if (!at.has(k)) {
+      at.set(k, out.length);
+      out.push(r);
+    } else if (r.updatedAt > out[at.get(k)].updatedAt) {
+      out[at.get(k)] = r;
+    }
+  });
+  return out;
+}
+
+/** Same beats, ignoring order? */
+export function sameCustoms(a, b) {
+  const key = (list) =>
+    JSON.stringify([...list].sort((x, y) => x.name.localeCompare(y.name)));
+  return key(a) === key(b);
 }
 
 /** Taps cycle through: off → hit → accent → (ghost | open hat, where it makes sense) → off. */

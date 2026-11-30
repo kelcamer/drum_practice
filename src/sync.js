@@ -5,6 +5,7 @@
 // syncs automatically to a private Gist (`groove-library-practice.json`).
 
 import { exportJson, importJson } from "./practice.js";
+import { customsFromBackup, mergeCustoms, sameCustoms } from "./custom.js";
 
 const SYNC_KEY = "groove-library.sync.v1";
 const GIST_FILE = "groove-library-practice.json";
@@ -95,6 +96,11 @@ function parseGistLog(gist) {
   }
 }
 
+function parseGistCustoms(gist) {
+  const content = gist?.files?.[GIST_FILE]?.content;
+  return content ? customsFromBackup(content) : [];
+}
+
 function logsMatch(a, b) {
   if (!a || !b) return false;
   return (
@@ -108,8 +114,10 @@ function logsMatch(a, b) {
  * Two-way sync with the user's private GitHub Gist.
  * - If remote has more total practice time, returns `{ status: "pulled", log: remote, gistId }`.
  * - Otherwise pushes local if different and returns `{ status: "synced", gistId }`.
+ * - Custom beats are merged by name (newest edit wins, nothing is dropped) and
+ *   come back as `customs` whenever the merge differs from what's on the device.
  */
-export async function syncWithGitHub(localLog) {
+export async function syncWithGitHub(localLog, localCustoms = []) {
   const cfg = loadSyncConfig();
   if (!cfg.token) return { status: "disconnected" };
 
@@ -136,22 +144,30 @@ export async function syncWithGitHub(localLog) {
   }
 
   const remote = parseGistLog(gist);
+  const remoteCustoms = parseGistCustoms(gist);
+  const merged = mergeCustoms(localCustoms, remoteCustoms);
+  const customsOut = sameCustoms(merged, localCustoms) ? undefined : merged;
+  const customsStale = !sameCustoms(merged, remoteCustoms);
   const now = Date.now();
 
-  if (remote && remote.totalMs > localLog.totalMs) {
-    saveSyncConfig({ token: cfg.token, gistId, lastSyncedAt: now });
-    return { status: "pulled", log: remote, gistId, lastSyncedAt: now };
-  }
-
-  if (!logsMatch(localLog, remote)) {
-    await apiFetch(`${API}/${gistId}`, cfg.token, {
+  const push = (log) =>
+    apiFetch(`${API}/${gistId}`, cfg.token, {
       method: "PATCH",
       body: JSON.stringify({
-        files: { [GIST_FILE]: { content: exportJson(localLog) } },
+        files: { [GIST_FILE]: { content: exportJson(log, merged) } },
       }),
     });
+
+  if (remote && remote.totalMs > localLog.totalMs) {
+    if (customsStale) await push(remote);
+    saveSyncConfig({ token: cfg.token, gistId, lastSyncedAt: now });
+    return { status: "pulled", log: remote, customs: customsOut, gistId, lastSyncedAt: now };
+  }
+
+  if (!logsMatch(localLog, remote) || customsStale) {
+    await push(localLog);
   }
 
   saveSyncConfig({ token: cfg.token, gistId, lastSyncedAt: now });
-  return { status: "synced", gistId, lastSyncedAt: now };
+  return { status: "synced", customs: customsOut, gistId, lastSyncedAt: now };
 }
